@@ -1,0 +1,24 @@
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.main import app
+from db.seed.demo import seed
+
+
+@pytest.fixture()
+def client():
+    engine = create_engine(os.environ["ADMIN_DATABASE_URL"])
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE equipment_items, equipment_types, categories, users RESTART IDENTITY CASCADE"))
+    seed()
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture()
+def employee_token(client):
+    response = client.post("/api/auth/login", json={"email": "employee@demo.ru", "password": "employee123"})
+    return response.json()["access_token"]
