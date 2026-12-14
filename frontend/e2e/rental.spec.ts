@@ -1,0 +1,51 @@
+import { test, expect } from '@playwright/test';
+
+test('daily mode uses days and admin approves employee', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Вход', exact: true }).click();
+  await page.getByLabel('Email').fill('client@demo.ru');
+  await page.getByLabel('Пароль').fill('client123');
+  await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
+  await page.getByLabel('Тариф').selectOption('daily');
+  await expect(page.getByLabel('Длительность, суток')).toBeVisible();
+  await page.getByRole('button', { name: 'Выйти' }).click();
+  await page.getByRole('button', { name: 'Регистрация', exact: true }).click();
+  await page.getByLabel('Имя').fill('E2E Сотрудник');
+  await page.locator('form select').selectOption('employee');
+  const email = `employee-${Date.now()}@example.com`;
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Пароль').fill('secret123');
+  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await expect(page.locator('.error')).toContainText('ожидает подтверждения');
+  await page.getByRole('button', { name: 'Вход', exact: true }).click();
+  await page.getByLabel('Email').fill('admin@demo.ru');
+  await page.getByLabel('Пароль').fill('admin123');
+  await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Заявки' }).click();
+  const row = page.getByRole('row').filter({ hasText: email });
+  await row.getByRole('button', { name: 'Подтвердить' }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test('client creates and confirms rental, employee issues and returns it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await expect(page.getByRole('heading', { name: 'Выберите инвентарь' })).toBeVisible();
+  await page.getByRole('button', { name: 'Создать черновик' }).click();
+  await expect(page.locator('.success')).toContainText('Черновик');
+  await page.getByRole('button', { name: 'Мои аренды' }).click();
+  await page.getByRole('button', { name: 'Открыть' }).first().click();
+  await page.getByRole('button', { name: 'Оплатить и подтвердить' }).click();
+  await expect(page.locator('.detail .status')).toHaveText('Подтверждена');
+  await page.getByRole('button', { name: 'Выйти' }).click();
+  await page.getByLabel('Email').fill('employee@demo.ru');
+  await page.getByLabel('Пароль').fill('employee123');
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await page.getByRole('button', { name: 'Операции' }).click();
+  await page.getByRole('button', { name: 'Открыть' }).first().click();
+  await page.getByRole('button', { name: 'Выдать инвентарь' }).click();
+  await expect(page.locator('.detail .status')).toHaveText('Активна');
+  page.on('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Принять возврат' }).click();
+  await expect(page.locator('.detail .status')).toHaveText('Завершена');
+});
