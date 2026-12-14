@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help up down build logs test e2e seed scale benchmark concurrency expire clean
+.PHONY: help up down build logs test e2e scale benchmark concurrency expire clean
 
 help: ## Показать доступные команды
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-16s %s\n", $$1, $$2}'
@@ -23,10 +23,7 @@ test: ## Запустить backend-тесты
 e2e: ## Запустить браузерный сценарий (нужен make up)
 	docker run --rm --network host -v "$(PWD)/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.51.1-noble sh -c "npm install --no-audit --no-fund && npx playwright test"
 
-seed: ## Загрузить демонстрационные данные
-	docker compose exec api python -m db.seed.demo
-
-scale: ## Добавить 25 000 аренд и 100 000 финансовых записей
+scale: ## Сформировать демо и масштабный набор на пустой БД
 	docker compose exec api python -m db.seed.scale
 
 benchmark: ## Сравнить планы запросов до и после индексов

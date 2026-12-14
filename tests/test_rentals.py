@@ -26,7 +26,7 @@ def test_complete_rental_flow(client):
     issued = client.post(f"/api/rentals/{rental_id}/issue", headers=employee_auth)
     assert issued.json()["status"] == "active"
     assignment = issued.json()["assignments"][0]
-    replaced = client.post(f"/api/rentals/{rental_id}/replace-equipment", json={"assignment_id": assignment["id"], "new_equipment_item_id": 2, "outcome": "ok", "reason": "Демонстрационная замена"}, headers=employee_auth)
+    replaced = client.post(f"/api/rentals/{rental_id}/replace-equipment", json={"assignment_id": assignment["id"], "new_equipment_item_id": 3, "outcome": "ok", "reason": "Демонстрационная замена"}, headers=employee_auth)
     assert replaced.status_code == 200, replaced.json()
     assignment = next(a for a in replaced.json()["assignments"] if a["assigned_to"] is None)
     new_end = datetime.fromisoformat(created.json()["start_at"]) + timedelta(hours=4)
@@ -42,14 +42,15 @@ def test_complete_rental_flow(client):
 
 
 def test_promo_and_availability(client):
-    auth = login(client)
+    client.post("/api/auth/register", json={"email": "promo@example.com", "password": "secret123", "full_name": "Промо Клиент", "requested_role": "client"})
+    auth = login(client, "promo@example.com", "secret123")
     promos = client.get("/api/promo-codes", headers=auth).json()
     sport = next(p for p in promos if p["code"] == "SPORT10")
     created = client.post("/api/rentals", json=draft(promo_code_id=sport["id"]), headers=auth)
     assert created.json()["total_amount"] == 945.00
     start = datetime.now(timezone.utc) + timedelta(days=2)
     available = client.get("/api/availability", params={"equipment_type_id": 1, "start_at": start.isoformat(), "end_at": (start + timedelta(hours=3)).isoformat()})
-    assert available.json()["available"] == 5
+    assert available.json()["available"] == 4
 
 
 def test_demo_dataset_and_reports(client):

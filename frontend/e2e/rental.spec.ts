@@ -7,7 +7,12 @@ test('daily mode uses days and admin approves employee', async ({ page }) => {
   await page.getByLabel('Пароль').fill('client123');
   await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
   await page.getByLabel('Тариф').selectOption('daily');
-  await expect(page.getByLabel('Длительность, суток')).toBeVisible();
+  const duration = page.getByLabel('Длительность, суток');
+  await expect(duration).toBeVisible();
+  await duration.fill('');
+  await expect(duration).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Создать черновик' })).toBeDisabled();
+  await duration.fill('2');
   await page.getByRole('button', { name: 'Выйти' }).click();
   await page.getByRole('button', { name: 'Регистрация', exact: true }).click();
   await page.getByLabel('Имя').fill('E2E Сотрудник');
@@ -37,6 +42,8 @@ test('client creates and confirms rental, employee issues and returns it', async
   await page.getByRole('button', { name: 'Открыть' }).first().click();
   await page.getByRole('button', { name: 'Оплатить и подтвердить' }).click();
   await expect(page.locator('.detail .status')).toHaveText('Подтверждена');
+  await expect(page.locator('.detail')).toContainText('Всего оплачено:');
+  await expect(page.locator('.detail')).toContainText('Долг: 0 ₽');
   await page.getByRole('button', { name: 'Выйти' }).click();
   await page.getByLabel('Email').fill('employee@demo.ru');
   await page.getByLabel('Пароль').fill('employee123');
