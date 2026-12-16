@@ -32,3 +32,24 @@ def test_rollback_does_not_leave_draft_changes(client):
     assert response.status_code in (404, 409, 422)
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM rentals WHERE client_id=1 AND status='created'")) == before
+
+
+def test_app_role_refreshes_daily_revenue_without_ledger_or_audit_write_access(client):
+    employee = client.post("/api/auth/login", json={"email": "employee@demo.ru", "password": os.environ["DEMO_EMPLOYEE_PASSWORD"]})
+    assert employee.status_code == 200
+    headers = {"Authorization": f"Bearer {employee.json()['access_token']}"}
+    assert client.post("/api/reports/refresh-materialized", headers=headers).status_code == 200
+    response = client.get("/api/reports/revenue-dynamics", headers=headers)
+    assert response.status_code == 200
+    assert response.json()
+
+    engine = create_engine(os.environ["ADMIN_DATABASE_URL"])
+    with engine.connect() as connection:
+        expected = connection.scalar(text("""SELECT sum(amount) FROM financial_entries WHERE entry_type IN
+            ('rental_charge', 'additional_charge', 'late_fee', 'damage_charge', 'charge_reversal')"""))
+        assert float(response.json()[-1]["running_total"]) == float(expected)
+        for table in ("audit_log", "financial_entries"):
+            for privilege in ("UPDATE", "DELETE"):
+                assert not connection.scalar(text("SELECT has_table_privilege(:role, :table, :privilege)"),
+                                             {"role": "rental_app", "table": table, "privilege": privilege})
+        assert not connection.scalar(text("SELECT has_table_privilege('rental_app', 'audit_log', 'INSERT')"))

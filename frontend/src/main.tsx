@@ -32,8 +32,8 @@ function Applications() {
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [email, setEmail] = useState('client@demo.ru');
-  const [password, setPassword] = useState('client123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [registering, setRegistering] = useState(false);
   const [fullName, setFullName] = useState('');
   const [requestedRole, setRequestedRole] = useState('client');
@@ -66,11 +66,13 @@ function App() {
     }
   });
   useEffect(() => { if (user) void load(); }, [user]);
-  const login = (event: React.FormEvent) => { event.preventDefault(); void run(async () => {
-    const result = await api<{ access_token?: string; user: User; message?: string }>(registering ? '/api/auth/register' : '/api/auth/login', { method: 'POST', body: JSON.stringify(registering ? { email, password, full_name: fullName, requested_role: requestedRole } : { email, password }) });
-    if (result.access_token) { localStorage.setItem('token', result.access_token); setUser(result.user); }
-    else setError(result.message ?? 'Заявка отправлена');
-  }); };
+  const login = (event: React.FormEvent) => {
+    event.preventDefault(); void run(async () => {
+      const result = await api<{ access_token?: string; user: User; message?: string }>(registering ? '/api/auth/register' : '/api/auth/login', { method: 'POST', body: JSON.stringify(registering ? { email, password, full_name: fullName, requested_role: requestedRole } : { email, password }) });
+      if (result.access_token) { localStorage.setItem('token', result.access_token); setUser(result.user); }
+      else setError(result.message ?? 'Заявка отправлена');
+    });
+  };
   const check = () => run(async () => {
     const startAt = new Date(start); const endAt = new Date(startAt.getTime() + Number(duration) * (mode === 'daily' ? 24 : 1) * 3600000);
     const params = new URLSearchParams({ equipment_type_id: typeId, start_at: startAt.toISOString(), end_at: endAt.toISOString() });

@@ -413,14 +413,14 @@ BEGIN
         updated_at = now()
     WHERE id = p_rental_id;
 
-    IF v_rental.total_amount>0 THEN
+    IF v_rental.total_amount > 0 THEN
         INSERT INTO financial_entries(rental_id, balance_type, entry_type, amount)
         VALUES
             (p_rental_id, 'rental', 'rental_charge', v_rental.total_amount),
             (p_rental_id, 'rental', 'payment', -v_rental.total_amount);
     END IF;
     
-    IF v_rental.deposit_amount>0 THEN
+    IF v_rental.deposit_amount > 0 THEN
         INSERT INTO financial_entries(rental_id, balance_type, entry_type, amount)
         VALUES (p_rental_id, 'deposit', 'deposit_hold', v_rental.deposit_amount);
     END IF;
@@ -454,9 +454,9 @@ BEGIN
             (p_rental_id, 'rental', 'payment_refund', v_rental.total_amount);
         END IF;
         
-        SELECT COALESCE(sum(amount),0) INTO v_deposit
+        SELECT COALESCE(sum(amount), 0) INTO v_deposit
         FROM financial_entries
-        WHERE rental_id=p_rental_id AND balance_type='deposit';
+        WHERE rental_id = p_rental_id AND balance_type = 'deposit';
 
         IF v_deposit > 0 THEN
             INSERT INTO financial_entries(rental_id, balance_type, entry_type, amount)
@@ -636,7 +636,7 @@ BEGIN
     WHERE id = p_assignment_id;
 
     INSERT INTO equipment_assignments(required_equipment_id, equipment_item_id)
-    VALUES(v_old.required_equipment_id, p_new_item_id)
+    VALUES (v_old.required_equipment_id, p_new_item_id)
     RETURNING id INTO v_new_assignment;
 
     INSERT INTO inspections(assignment_id, kind, outcome, comment, damage_amount, inspected_by)
@@ -654,7 +654,7 @@ BEGIN
 
     IF p_outcome = 'damaged' THEN
         INSERT INTO maintenance(equipment_item_id, reason)
-        VALUES(v_old.equipment_item_id, p_reason);
+        VALUES (v_old.equipment_item_id, p_reason);
 
         IF p_damage > 0 THEN
             INSERT INTO financial_entries(rental_id, balance_type, entry_type, amount, comment)
@@ -699,13 +699,14 @@ BEGIN
     v_hours := greatest(0, ceil(extract(epoch FROM now() - v_rental.end_at) / 3600));
     v_late := 0;
 
-    FOR v_assignment IN SELECT ea.*, re.equipment_type_id, re.unit_price
-                        FROM equipment_assignments ea
-                        JOIN required_equipment re ON re.id = ea.required_equipment_id
-                        JOIN rental_positions rp ON rp.id = re.rental_position_id
-                        WHERE rp.rental_id = p_rental_id
-                            AND ea.assigned_to IS NULL
-                        ORDER BY ea.id
+    FOR v_assignment IN
+        SELECT ea.*, re.equipment_type_id, re.unit_price
+        FROM equipment_assignments ea
+        JOIN required_equipment re ON re.id = ea.required_equipment_id
+        JOIN rental_positions rp ON rp.id = re.rental_position_id
+        WHERE rp.rental_id = p_rental_id
+            AND ea.assigned_to IS NULL
+        ORDER BY ea.id
     LOOP
         SELECT value INTO v_inspection
         FROM jsonb_array_elements(p_inspections)
@@ -728,7 +729,7 @@ BEGIN
 
         IF v_inspection->>'outcome' = 'damaged' THEN
             INSERT INTO maintenance(equipment_item_id, reason)
-            VALUES(v_assignment.equipment_item_id, COALESCE(v_inspection->>'comment', 'Повреждение'));
+            VALUES (v_assignment.equipment_item_id, COALESCE(v_inspection->>'comment', 'Повреждение'));
         END IF;
 
         v_extra := v_extra + (CASE WHEN v_rental.pricing_mode='hourly' THEN v_hours
@@ -764,7 +765,7 @@ BEGIN
 
     IF v_withhold > 0 THEN
         INSERT INTO financial_entries(rental_id, balance_type, entry_type, amount)
-        VALUES(p_rental_id, 'deposit', 'deposit_withhold', -v_withhold);
+        VALUES (p_rental_id, 'deposit', 'deposit_withhold', -v_withhold);
     END IF;
     
     IF v_deposit - v_withhold > 0 THEN
@@ -796,7 +797,7 @@ BEGIN
         JOIN rental_positions rp ON rp.rental_id = r.id
         JOIN required_equipment re ON re.rental_position_id = rp.id
         WHERE re.equipment_type_id = v_type
-            AND r.status='confirmed'
+            AND r.status = 'confirmed'
             AND r.start_at < COALESCE(p_expected, now() + interval '1 day')
             AND r.end_at > now()
             AND available_quantity(v_type, GREATEST(r.start_at, now()), r.end_at) < 1
@@ -833,7 +834,7 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'MAINTENANCE_NOT_FOUND'; END IF;
 
     INSERT INTO inspections(assignment_id, kind, outcome, inspected_by)
-    VALUES(p_assignment_id, 'maintenance', 'ok', p_employee_id);
+    VALUES (p_assignment_id, 'maintenance', 'ok', p_employee_id);
 
     UPDATE equipment_items
     SET status = 'available'

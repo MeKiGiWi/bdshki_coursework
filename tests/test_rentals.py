@@ -1,7 +1,10 @@
+import os
 from datetime import datetime, timedelta, timezone
 
 
-def login(client, email="client@demo.ru", password="client123"):
+def login(client, email="client@demo.ru", password=None):
+    if password is None:
+        password = os.environ["DEMO_CLIENT_PASSWORD"] if email == "client@demo.ru" else os.environ["DEMO_EMPLOYEE_PASSWORD"]
     response = client.post("/api/auth/login", json={"email": email, "password": password})
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -22,7 +25,7 @@ def test_complete_rental_flow(client):
     assert confirmed.json()["status"] == "confirmed"
     assert confirmed.json()["deposit_balance"] == 10000.00
 
-    employee_auth = login(client, "employee@demo.ru", "employee123")
+    employee_auth = login(client, "employee@demo.ru")
     issued = client.post(f"/api/rentals/{rental_id}/issue", headers=employee_auth)
     assert issued.json()["status"] == "active"
     assignment = issued.json()["assignments"][0]
@@ -54,7 +57,7 @@ def test_promo_and_availability(client):
 
 
 def test_demo_dataset_and_reports(client):
-    auth = login(client, "employee@demo.ru", "employee123")
+    auth = login(client, "employee@demo.ru")
     report = client.get("/api/reports/financial", headers=auth)
     assert report.status_code == 200
     assert float(report.json()[0]["ns"]) > 0

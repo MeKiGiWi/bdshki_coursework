@@ -14,9 +14,9 @@ def generate(count=25000):
             return
 
         db.add_all([
-            User(email="client@demo.ru", full_name="Демо Клиент", password_hash=hash_password("client123"), role="client"),
-            User(email="employee@demo.ru", full_name="Демо Сотрудник", password_hash=hash_password("employee123"), role="employee"),
-            User(email="admin@demo.ru", full_name="Демо Администратор", password_hash=hash_password("admin123"), role="admin"),
+            User(email="client@demo.ru", full_name="Демо Клиент", password_hash=hash_password(os.environ["DEMO_CLIENT_PASSWORD"]), role="client"),
+            User(email="employee@demo.ru", full_name="Демо Сотрудник", password_hash=hash_password(os.environ["DEMO_EMPLOYEE_PASSWORD"]), role="employee"),
+            User(email="admin@demo.ru", full_name="Демо Администратор", password_hash=hash_password(os.environ["DEMO_ADMIN_PASSWORD"]), role="admin"),
         ])
         ski = Category(name="Зимний спорт", description="Лыжи и сноуборды")
         bike = Category(name="Велоспорт", description="Велосипеды и защита")
@@ -136,8 +136,10 @@ def generate(count=25000):
         """))
         rentals, entries = db.execute(text("SELECT (SELECT count(*) FROM rentals),(SELECT count(*) FROM financial_entries)")).one()
         db.commit()
+        db.execute(text("SELECT refresh_daily_revenue()"))
+        db.commit()
     print(f"Сформирован набор: rentals={rentals}, financial_entries={entries}")
 
 
 if __name__ == "__main__":
-    generate(int(os.environ.get("SCALE_RENTALS", "25000")))
+    generate(int(os.environ.get("SCALE_RENTALS") or "25000"))

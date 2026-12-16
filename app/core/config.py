@@ -2,8 +2,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    database_url: str = "postgresql+psycopg://rental_app:rental_app@localhost:55432/rental"
-    jwt_secret: str = "development-only-secret"
+    database_url: str
+    jwt_secret: str
     jwt_expire_minutes: int = 480
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

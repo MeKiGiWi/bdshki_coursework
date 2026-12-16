@@ -20,10 +20,8 @@ QUERIES = {
         JOIN equipment_types et ON et.id=rp.equipment_type_id
         WHERE fe.entry_type IN ('rental_charge','additional_charge','late_fee','damage_charge','charge_reversal') GROUP BY et.id)
         SELECT id,name,revenue,RANK() OVER (ORDER BY revenue DESC) AS rank FROM revenue ORDER BY rank""",
-    "revenue-dynamics": """WITH daily AS (SELECT created_at::date AS day,sum(amount) AS revenue FROM financial_entries
-        WHERE entry_type IN ('rental_charge','additional_charge','late_fee','damage_charge','charge_reversal') GROUP BY day)
-        SELECT day,revenue,LAG(revenue) OVER (ORDER BY day) AS previous_day_revenue,
-        SUM(revenue) OVER (ORDER BY day) AS running_total FROM daily ORDER BY day""",
+    "revenue-dynamics": """SELECT day,revenue,LAG(revenue) OVER (ORDER BY day) AS previous_day_revenue,
+        SUM(revenue) OVER (ORDER BY day) AS running_total FROM mv_daily_revenue ORDER BY day""",
     "client-liabilities": """SELECT u.id,u.full_name,u.email,count(r.id) FILTER (WHERE r.end_at<now() AND r.status='active') AS overdue_rentals,
         sum(v.rental_balance) AS debt FROM users u JOIN v_rental_financial_status v ON v.client_id=u.id
         JOIN rentals r ON r.id=v.id GROUP BY u.id HAVING sum(v.rental_balance)>0 OR count(r.id) FILTER (WHERE r.end_at<now() AND r.status='active')>0 ORDER BY debt DESC""",
@@ -62,7 +60,7 @@ def report(report_name: str, db: Session = Depends(get_db)):
 
 @router.post("/refresh-materialized")
 def refresh(db: Session = Depends(get_db)):
-    db.execute(text("REFRESH MATERIALIZED VIEW mv_daily_revenue"))
+    db.execute(text("SELECT refresh_daily_revenue()"))
     db.commit()
     return {"status": "refreshed"}
 

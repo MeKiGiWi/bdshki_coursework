@@ -20,5 +20,5 @@ def client():
 
 @pytest.fixture()
 def employee_token(client):
-    response = client.post("/api/auth/login", json={"email": "employee@demo.ru", "password": "employee123"})
+    response = client.post("/api/auth/login", json={"email": "employee@demo.ru", "password": os.environ["DEMO_EMPLOYEE_PASSWORD"]})
     return response.json()["access_token"]
