@@ -26,7 +26,8 @@ logs: ## Показать журналы сервисов
 	docker compose logs -f
 
 test: ## Запустить backend-тесты
-	docker compose run --build --rm --no-deps -e ADMIN_DATABASE_URL -e DEMO_CLIENT_PASSWORD -e DEMO_EMPLOYEE_PASSWORD -e DEMO_ADMIN_PASSWORD api python -m pytest -q
+	docker compose up -d db
+	docker compose run --build --rm --no-deps -e TEST_ISOLATED=1 -e ADMIN_DATABASE_URL -e APP_DB_USER -e APP_DB_PASSWORD -e POSTGRES_DB -e DEMO_CLIENT_PASSWORD -e DEMO_EMPLOYEE_PASSWORD -e DEMO_ADMIN_PASSWORD api python -m pytest -q
 
 e2e: ## Запустить браузерный сценарий (нужен make up)
 	docker run --rm --network host -e DEMO_CLIENT_PASSWORD -e DEMO_EMPLOYEE_PASSWORD -e DEMO_ADMIN_PASSWORD -v "$(PWD)/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.51.1-noble sh -c "npm install --no-audit --no-fund && npx playwright test"
