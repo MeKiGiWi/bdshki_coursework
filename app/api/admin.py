@@ -59,6 +59,15 @@ def update_kit(kit_id: int, data: KitInput, db: Session = Depends(get_db)):
     return {"id": kit_id}
 
 
+@router.delete("/kits/{kit_id}")
+def archive_kit(kit_id: int, db: Session = Depends(get_db)):
+    result = db.execute(text("UPDATE kits SET is_active=false WHERE id=:id"), {"id": kit_id})
+    if result.rowcount == 0:
+        raise ApiError(404, "NOT_FOUND", "KIT_NOT_FOUND", "Комплект не найден")
+    db.commit()
+    return {"id": kit_id, "is_active": False}
+
+
 @router.post("/promo-codes", status_code=201)
 def create_promo(data: PromoInput, db: Session = Depends(get_db)):
     promo_id = db.scalar(text("INSERT INTO promo_codes(code,description,discount_type,discount_value,valid_from,valid_until,usage_limit,is_active) VALUES(:code,:description,:type,:value,:from,:until,:limit,:active) RETURNING id"), {"code": data.code, "description": data.description, "type": data.discount_type, "value": data.discount_value, "from": data.valid_from, "until": data.valid_until, "limit": data.usage_limit, "active": data.is_active})
@@ -73,3 +82,12 @@ def update_promo(promo_id: int, data: PromoInput, db: Session = Depends(get_db))
         raise ApiError(404, "NOT_FOUND", "PROMO_NOT_FOUND", "Промокод не найден")
     db.commit()
     return {"id": promo_id}
+
+
+@router.delete("/promo-codes/{promo_id}")
+def archive_promo(promo_id: int, db: Session = Depends(get_db)):
+    result = db.execute(text("UPDATE promo_codes SET is_active=false WHERE id=:id"), {"id": promo_id})
+    if result.rowcount == 0:
+        raise ApiError(404, "NOT_FOUND", "PROMO_NOT_FOUND", "Промокод не найден")
+    db.commit()
+    return {"id": promo_id, "is_active": False}

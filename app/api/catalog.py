@@ -14,7 +14,7 @@ SORTS = {"name": EquipmentType.name, "hourly_rate": EquipmentType.hourly_rate, "
 
 @router.get("/categories", response_model=list[CategoryResponse])
 def categories(db: Session = Depends(get_db)):
-    return list(db.scalars(select(Category).order_by(Category.name)))
+    return list(db.scalars(select(Category).where(Category.is_active.is_(True)).order_by(Category.name)))
 
 
 @router.post("/categories", response_model=CategoryResponse, status_code=201)
@@ -35,6 +35,14 @@ def update_category(item_id: int, data: CategoryRequest, db: Session = Depends(g
     return item
 
 
+@router.delete("/categories/{item_id}")
+def archive_category(item_id: int, db: Session = Depends(get_db), _: object = Depends(employee)):
+    item = db.get(Category, item_id) or not_found("Категория")
+    item.is_active = False
+    db.commit()
+    return {"id": item.id, "is_active": False}
+
+
 @router.get("/equipment-types")
 def equipment_types(category_id: int | None = None, search: str = "", include_inactive: bool = False, sort: str = "name", direction: str = "asc", limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     conditions = []
@@ -44,10 +52,11 @@ def equipment_types(category_id: int | None = None, search: str = "", include_in
         conditions.append(EquipmentType.name.ilike(f"%{search}%"))
     if not include_inactive:
         conditions.append(EquipmentType.is_active.is_(True))
-    total = db.scalar(select(func.count()).select_from(EquipmentType).where(*conditions))
+        conditions.append(Category.is_active.is_(True))
+    total = db.scalar(select(func.count()).select_from(EquipmentType).join(Category).where(*conditions))
     order = SORTS.get(sort, EquipmentType.id)
     order = order.desc() if direction == "desc" else order.asc()
-    items = list(db.scalars(select(EquipmentType).where(*conditions).order_by(order, EquipmentType.id).limit(limit).offset(offset)))
+    items = list(db.scalars(select(EquipmentType).join(Category).where(*conditions).order_by(order, EquipmentType.id).limit(limit).offset(offset)))
     return {"items": [EquipmentTypeResponse.model_validate(x) for x in items], "total": total}
 
 
@@ -69,6 +78,14 @@ def update_equipment_type(item_id: int, data: EquipmentTypeRequest, db: Session 
         setattr(item, key, value)
     db.commit()
     return item
+
+
+@router.delete("/equipment-types/{item_id}")
+def archive_equipment_type(item_id: int, db: Session = Depends(get_db), _: object = Depends(employee)):
+    item = db.get(EquipmentType, item_id) or not_found("Тип инвентаря")
+    item.is_active = False
+    db.commit()
+    return {"id": item.id, "is_active": False}
 
 
 @router.get("/equipment-items", response_model=list[EquipmentItemResponse])
