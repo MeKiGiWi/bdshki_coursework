@@ -6,28 +6,7 @@ React обращается к FastAPI. Маршрут проверяет JWT, р
 
 ## ER-диаграмма
 
-```mermaid
-erDiagram
-    USERS ||--o{ RENTALS : creates
-    CATEGORIES ||--o{ EQUIPMENT_TYPES : groups
-    EQUIPMENT_TYPES ||--o{ EQUIPMENT_ITEMS : instantiates
-    EQUIPMENT_TYPES ||--o{ TARIFF_RULES : prices
-    RENTALS ||--o{ RENTAL_POSITIONS : contains
-    RENTAL_POSITIONS ||--o{ REQUIRED_EQUIPMENT : expands
-    EQUIPMENT_TYPES ||--o{ REQUIRED_EQUIPMENT : reserves
-    KITS ||--o{ KIT_ITEMS : defines
-    EQUIPMENT_TYPES ||--o{ KIT_ITEMS : includes
-    KITS ||--o{ RENTAL_POSITIONS : ordered_as
-    PROMO_CODES ||--o{ RENTALS : discounts
-    RENTALS ||--o{ FINANCIAL_ENTRIES : settles
-    REQUIRED_EQUIPMENT ||--o{ EQUIPMENT_ASSIGNMENTS : issued_as
-    EQUIPMENT_ITEMS ||--o{ EQUIPMENT_ASSIGNMENTS : assigned
-    EQUIPMENT_ASSIGNMENTS ||--o{ INSPECTIONS : inspected
-    EQUIPMENT_ITEMS ||--o{ MAINTENANCE : serviced
-    RENTALS ||--o{ RENTAL_EXTENSIONS : extended
-    EQUIPMENT_ASSIGNMENTS ||--o{ EQUIPMENT_REPLACEMENTS : old
-    EQUIPMENT_ASSIGNMENTS ||--o{ EQUIPMENT_REPLACEMENTS : new
-```
+![ER-диаграмма](./er-diagram.svg)
 
 ## Функциональные зависимости и 3НФ
 
