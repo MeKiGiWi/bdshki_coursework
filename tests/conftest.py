@@ -1,21 +1,61 @@
 import os
+import subprocess
+import uuid
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from psycopg import sql
 
-from app.main import app
-from db.seed.scale import generate
+
+def pytest_sessionstart(session):
+    if os.environ.get("TEST_ISOLATED") != "1":
+        raise RuntimeError("Запускайте тесты через make test: рабочая БД не должна очищаться")
+    admin = make_url(os.environ["ADMIN_DATABASE_URL"])
+    app_url = make_url(os.environ["DATABASE_URL"])
+    main_name = os.environ["POSTGRES_DB"]
+    if admin.database != main_name or app_url.database != main_name or "_test_" in main_name:
+        raise RuntimeError("ADMIN_DATABASE_URL и DATABASE_URL должны указывать на рабочую БД")
+
+    test_name = main_name + "_test_" + uuid.uuid4().hex[:12]
+    main_dsn = os.environ["ADMIN_DATABASE_URL"].replace("+psycopg", "")
+    with psycopg.connect(main_dsn, autocommit=True) as connection:
+        connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(test_name)))
+    session.config._test_admin_dsn = main_dsn
+    session.config._test_database = test_name
+    os.environ["ADMIN_DATABASE_URL"] = admin.set(database=test_name).render_as_string(hide_password=False)
+    os.environ["DATABASE_URL"] = app_url.set(database=test_name).render_as_string(hide_password=False)
+    os.environ["POSTGRES_DB"] = test_name
+    try:
+        subprocess.run(["alembic", "upgrade", "head"], check=True)
+        subprocess.run(["python", "db/bootstrap.py"], check=True)
+    except BaseException:
+        with psycopg.connect(main_dsn, autocommit=True) as connection:
+            connection.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(test_name)))
+        raise
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if hasattr(session.config, "_test_database"):
+        with psycopg.connect(session.config._test_admin_dsn, autocommit=True) as connection:
+            connection.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(
+                sql.Identifier(session.config._test_database)))
 
 
 @pytest.fixture()
 def client():
+    from app.main import app
+    from db.seed.scale import generate
+
     engine = create_engine(os.environ["ADMIN_DATABASE_URL"])
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE equipment_items, equipment_types, categories, users RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE equipment_items, equipment_types, categories, users, audit_log RESTART IDENTITY CASCADE"))
     generate(1200)
     with TestClient(app) as test_client:
         yield test_client
+    engine.dispose()
 
 
 @pytest.fixture()
