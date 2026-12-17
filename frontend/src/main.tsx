@@ -16,8 +16,70 @@ const statuses: Record<string, string> = { created: 'Черновик', confirme
 function Reports() {
   const [rows, setRows] = useState<Record<string, string | number>[]>([]);
   const [report, setReport] = useState('financial');
-  useEffect(() => { void api<Record<string, string | number>[]>(`/api/reports/${report}`).then(setRows); }, [report]);
-  return <><div className="title"><div><p className="eyebrow">АНАЛИТИКА</p><h1>Отчёты проката</h1></div><select value={report} onChange={e => setReport(e.target.value)}><option value="financial">NS и GP</option><option value="revenue-dynamics">Динамика выручки</option><option value="revenue-ranking">Рейтинг инвентаря</option><option value="active-rentals">Активные аренды</option><option value="utilization">Загрузка</option><option value="client-liabilities">Задолженности</option><option value="maintenance">Обслуживание</option><option value="promotions">Промокоды</option><option value="kits">Комплекты</option></select></div><section className="card table-card"><table><thead><tr>{rows[0] && Object.keys(rows[0]).map(key => <th key={key}>{key}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{Object.values(row).map((value, i) => <td key={i}>{String(value ?? '—')}</td>)}</tr>)}</tbody></table>{!rows.length && <p>Нет данных для отчёта.</p>}</section></>;
+  const [reportError, setReportError] = useState('');
+  const [refreshError, setRefreshError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    setRows([]);
+    setReportError('');
+    void api<Record<string, string | number>[]>(`/api/reports/${report}`)
+      .then(data => { if (current) setRows(data); })
+      .catch(error => { if (current) setReportError(error.message); });
+    return () => { current = false; };
+  }, [report, revision]);
+
+  async function refreshRevenue() {
+    setRefreshing(true);
+    setRefreshError('');
+    try {
+      await api('/api/reports/refresh-materialized', { method: 'POST' });
+      setRevision(value => value + 1);
+    } catch (error) {
+      setRefreshError(error instanceof Error ? error.message : 'Не удалось обновить выручку.');
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  return <>
+    <div className="title">
+      <div><p className="eyebrow">АНАЛИТИКА</p><h1>Отчёты проката</h1></div>
+      <div className="actions">
+        {report === 'revenue-dynamics' && (
+          <button className="secondary" disabled={refreshing} onClick={() => void refreshRevenue()}>
+            {refreshing ? 'Обновление…' : 'Обновить'}
+          </button>
+        )}
+        <select value={report} disabled={refreshing} onChange={event => {
+          setRefreshError('');
+          setReport(event.target.value);
+        }}>
+          <option value="financial">NS и GP</option>
+          <option value="revenue-dynamics">Динамика выручки</option>
+          <option value="revenue-ranking">Рейтинг инвентаря</option>
+          <option value="active-rentals">Активные аренды</option>
+          <option value="utilization">Загрузка</option>
+          <option value="client-liabilities">Задолженности</option>
+          <option value="maintenance">Обслуживание</option>
+          <option value="promotions">Промокоды</option>
+          <option value="kits">Комплекты</option>
+        </select>
+      </div>
+    </div>
+    {reportError && <p className="error" role="alert">{reportError}</p>}
+    {refreshError && <p className="error" role="alert">{refreshError}</p>}
+    <section className="card table-card">
+      <table>
+        <thead><tr>{rows[0] && Object.keys(rows[0]).map(key => <th key={key}>{key}</th>)}</tr></thead>
+        <tbody>{rows.map((row, index) => (
+          <tr key={index}>{Object.values(row).map((value, i) => <td key={i}>{String(value ?? '—')}</td>)}</tr>
+        ))}</tbody>
+      </table>
+      {!rows.length && !reportError && <p>Нет данных для отчёта.</p>}
+    </section>
+  </>;
 }
 
 type Application = { id: number; full_name: string; email: string; created_at: string; approval_status: string };
