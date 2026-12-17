@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -130,10 +131,24 @@ def update_draft(rental_id: int, data: DraftRequest, user: User = Depends(curren
 
 
 @router.get("/rentals")
-def rentals(status: str | None = None, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0), user: User = Depends(current_user), db: Session = Depends(get_db)):
+def rentals(
+    status: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    sort: Literal["id", "start_at", "end_at"] = "id",
+    direction: Literal["asc", "desc"] = "desc",
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
     ownership = "" if user.role == "employee" else "AND client_id=:client_id"
     condition = "AND status=:status" if status else ""
-    rows = db.execute(text(f"SELECT * FROM rentals WHERE true {ownership} {condition} ORDER BY id DESC LIMIT :limit OFFSET :offset"), {"client_id": user.id, "status": status, "limit": limit, "offset": offset}).mappings()
+    order = f"{sort} {direction}"
+    if sort != "id":
+        order += f", id {direction}"
+    rows = db.execute(text(f"""
+        SELECT * FROM rentals WHERE true {ownership} {condition}
+        ORDER BY {order} LIMIT :limit OFFSET :offset
+    """), {"client_id": user.id, "status": status, "limit": limit, "offset": offset}).mappings()
     total = db.scalar(text(f"SELECT count(*) FROM rentals WHERE true {ownership} {condition}"), {"client_id": user.id, "status": status})
     return {"items": [dict(row) for row in rows], "total": total}
 
