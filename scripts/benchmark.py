@@ -24,11 +24,12 @@ with psycopg.connect(os.environ["ADMIN_DATABASE_URL"].replace("+psycopg", ""), a
     entries = connection.execute("SELECT count(*) FROM financial_entries").fetchone()[0]
     overdue = connection.execute("SELECT count(*) FROM rentals WHERE status='active' AND end_at<now()").fetchone()[0]
     print(f"PostgreSQL {connection.execute('SHOW server_version').fetchone()[0]}; rentals={rentals}; financial_entries={entries}; overdue={overdue}")
-    connection.execute("DROP INDEX IF EXISTS benchmark_rentals_status_end")
-    connection.execute("DROP INDEX IF EXISTS benchmark_ledger_type_created")
-    connection.execute("ANALYZE rentals")
-    connection.execute("ANALYZE financial_entries")
-    try:
+    with connection.transaction(force_rollback=True):
+        connection.execute("DROP INDEX IF EXISTS rentals_status_end_idx")
+        connection.execute("DROP INDEX IF EXISTS benchmark_rentals_status_end")
+        connection.execute("DROP INDEX IF EXISTS benchmark_ledger_type_created")
+        connection.execute("ANALYZE rentals")
+        connection.execute("ANALYZE financial_entries")
         before = {name: measure(connection, query, params) for name, (query, params) in QUERIES.items()}
         connection.execute("CREATE INDEX benchmark_rentals_status_end ON rentals(status,end_at)")
         connection.execute("CREATE INDEX benchmark_ledger_type_created ON financial_entries(entry_type,created_at)")
@@ -41,10 +42,8 @@ with psycopg.connect(os.environ["ADMIN_DATABASE_URL"].replace("+psycopg", ""), a
         print("|---|---:|---:|---:|")
         for name in QUERIES:
             old, new = before[name][0], after[name][0]
-            print(f"| {name} | {old:.3f} | {new:.3f} | {(1-new/old)*100:.1f}% |")
+            change = f"{(1-new/old)*100:.1f}%" if old else "—"
+            print(f"| {name} | {old:.3f} | {new:.3f} | {change} |")
         for name in QUERIES:
             print(f"\n### {name}: до\n```text\n{before[name][1]}\n```")
             print(f"\n### {name}: после\n```text\n{after[name][1]}\n```")
-    finally:
-        connection.execute("DROP INDEX IF EXISTS benchmark_rentals_status_end")
-        connection.execute("DROP INDEX IF EXISTS benchmark_ledger_type_created")
