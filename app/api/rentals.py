@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.api.schemas import validate_availability_interval
 from app.core.auth import current_user, employee
 from app.core.errors import ApiError
 from app.db import get_db
@@ -96,6 +97,7 @@ def rental_detail(db: Session, rental_id: int, user: User):
 
 @router.get("/availability")
 def availability(equipment_type_id: int, start_at: datetime, end_at: datetime, db: Session = Depends(get_db)):
+    validate_availability_interval(start_at, end_at)
     quantity = db.scalar(text("SELECT available_quantity(:type,:start,:end)"), {"type": equipment_type_id, "start": start_at, "end": end_at})
     return {"equipment_type_id": equipment_type_id, "available": max(quantity, 0)}
 

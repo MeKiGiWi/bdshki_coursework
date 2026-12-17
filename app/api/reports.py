@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.schemas import validate_availability_interval
 from app.core.auth import employee
 from app.db import get_db
 from app.models import User
@@ -65,6 +66,7 @@ QUERIES = {
 
 @router.get("/availability")
 def report_availability(start_at: datetime, end_at: datetime, db: Session = Depends(get_db)):
+    validate_availability_interval(start_at, end_at)
     return [dict(row) for row in db.execute(text("SELECT et.id,et.name,available_quantity(et.id,:start,:end) AS available FROM equipment_types et WHERE et.is_active ORDER BY et.name"), {"start": start_at, "end": end_at}).mappings()]
 
 

@@ -1,6 +1,17 @@
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+from app.core.errors import ApiError
+
+
+def validate_availability_interval(start_at: datetime, end_at: datetime) -> None:
+    if (start_at.utcoffset() is None) != (end_at.utcoffset() is None):
+        raise ApiError(422, "VALIDATION_ERROR", "INVALID_INTERVAL", "Укажите часовой пояс для обеих дат или опустите его в обеих датах")
+    if end_at <= start_at:
+        raise ApiError(422, "VALIDATION_ERROR", "INVALID_INTERVAL", "Конец интервала должен быть позже начала")
 
 
 class RegisterRequest(BaseModel):
