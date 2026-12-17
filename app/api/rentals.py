@@ -62,7 +62,7 @@ class MaintenanceRequest(BaseModel):
 
 
 class FinishMaintenanceRequest(BaseModel):
-    assignment_id: int
+    assignment_id: int | None = Field(default=None, gt=0)
 
 
 def business_call(db: Session, name: str, parameters: dict):
