@@ -51,5 +51,6 @@ def test_app_role_refreshes_daily_revenue_without_ledger_or_audit_write_access(c
         for table in ("audit_log", "financial_entries"):
             for privilege in ("UPDATE", "DELETE"):
                 assert not connection.scalar(text("SELECT has_table_privilege(:role, :table, :privilege)"),
-                                             {"role": "rental_app", "table": table, "privilege": privilege})
-        assert not connection.scalar(text("SELECT has_table_privilege('rental_app', 'audit_log', 'INSERT')"))
+                                             {"role": os.environ["APP_DB_USER"], "table": table, "privilege": privilege})
+        assert not connection.scalar(text("SELECT has_table_privilege(:role, 'audit_log', 'INSERT')"),
+                                     {"role": os.environ["APP_DB_USER"]})
