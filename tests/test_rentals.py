@@ -64,3 +64,32 @@ def test_demo_dataset_and_reports(client):
     assert float(report.json()[0]["gross_profit"]) < float(report.json()[0]["ns"])
     rentals = client.get("/api/rentals?limit=1", headers=auth)
     assert rentals.json()["total"] >= 1000
+
+
+def test_admin_can_list_and_issue_client_rental(client):
+    customer = login(client)
+    rental_id = client.post("/api/rentals", json=draft(), headers=customer).json()["id"]
+    url = f"/api/rentals/{rental_id}"
+    assert client.post(f"{url}/confirm", headers=customer).status_code == 200
+    admin = login(client, "admin@demo.ru", os.environ["DEMO_ADMIN_PASSWORD"])
+    listing = client.get("/api/rentals?status=confirmed", headers=admin).json()
+    assert rental_id in [row["id"] for row in listing["items"]]
+    issued = client.post(f"{url}/issue", headers=admin)
+    assert issued.status_code == 200
+    assert issued.json()["status"] == "active"
+
+
+def test_replacement_requires_assignment_from_requested_rental(client, employee_token):
+    customer = login(client)
+    staff = {"Authorization": f"Bearer {employee_token}"}
+    rental_id = client.post("/api/rentals", json=draft(), headers=customer).json()["id"]
+    url = f"/api/rentals/{rental_id}"
+    assert client.post(f"{url}/confirm", headers=customer).status_code == 200
+    issued = client.post(f"{url}/issue", headers=staff).json()
+    other = client.post("/api/rentals", json=draft(), headers=customer).json()["id"]
+    response = client.post(f"/api/rentals/{other}/replace-equipment", headers=staff, json={
+        "assignment_id": issued["assignments"][0]["id"],
+        "new_equipment_item_id": 3, "outcome": "ok", "reason": "Замена",
+    })
+    assert response.status_code == 404
+    assert client.get(url, headers=staff).json()["assignments"] == issued["assignments"]
