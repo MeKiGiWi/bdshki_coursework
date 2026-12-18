@@ -9,7 +9,9 @@ from app.models import Category, EquipmentItem, EquipmentType, User
 
 def generate(count=25000):
     with SessionLocal() as db:
-        if db.scalar(text("SELECT count(*) FROM rentals")) >= 1000:
+        # Seed data assumes an empty catalog and fixed IDs. Serialize concurrent starts.
+        db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
+        if db.scalar(text("SELECT EXISTS (SELECT FROM users) OR EXISTS (SELECT FROM categories)")):
             print("Данные уже сформированы, повторная генерация не требуется")
             return
 
