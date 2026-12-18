@@ -71,7 +71,7 @@ class EquipmentTypeResponse(EquipmentTypeRequest):
 class EquipmentItemRequest(BaseModel):
     equipment_type_id: int = Field(gt=0, description="ID типа инвентаря из GET /api/equipment-types", examples=[1])
     inventory_number: str = Field(min_length=2, max_length=80, description="Уникальный инвентарный номер", examples=["SKI-006"])
-    status: str = Field(pattern="^(available|rented|maintenance|retired)$", description="available, rented, maintenance или retired", examples=["available"])
+    status: str = Field(pattern="^(available|rented|maintenance|retired)$", description="При создании — available, при редактировании — текущий статус", examples=["available"])
 
 
 class EquipmentItemResponse(EquipmentItemRequest):
