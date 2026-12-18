@@ -34,7 +34,6 @@ test('daily mode uses days and admin approves employee', async ({ page }) => {
 
 test('client creates and confirms rental, employee issues and returns it', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Войти' }).click();
   await page.getByLabel('Email').fill('client@demo.ru');
   await page.getByLabel('Пароль').fill(process.env.DEMO_CLIENT_PASSWORD!);
   await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
@@ -48,10 +47,13 @@ test('client creates and confirms rental, employee issues and returns it', async
   await expect(page.locator('.detail')).toContainText('Всего оплачено:');
   await expect(page.locator('.detail')).toContainText('Долг: 0 ₽');
   await page.getByRole('button', { name: 'Выйти' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('');
+  await expect(page.getByLabel('Пароль')).toHaveValue('');
   await page.getByLabel('Email').fill('employee@demo.ru');
   await page.getByLabel('Пароль').fill(process.env.DEMO_EMPLOYEE_PASSWORD!);
   await page.getByRole('button', { name: 'Войти' }).click();
   await page.getByRole('button', { name: 'Операции' }).click();
+  await expect(page.locator('.detail')).toHaveCount(0);
   await page.getByRole('button', { name: 'Открыть' }).first().click();
   await page.getByRole('button', { name: 'Выдать инвентарь' }).click();
   await expect(page.locator('.detail .status')).toHaveText('Активна');

@@ -93,6 +93,15 @@ function Applications() {
 }
 
 function App() {
+  const [session, setSession] = useState(0);
+  const logout = () => {
+    localStorage.removeItem('token');
+    setSession(previous => previous + 1);
+  };
+  return <RentalSession key={session} onLogout={logout} />;
+}
+
+function RentalSession({ onLogout }: { onLogout: () => void }) {
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -159,7 +168,7 @@ function App() {
 
   const staff = user.role !== 'client';
   const validDuration = Number.isInteger(Number(duration)) && Number(duration) > 0;
-  return <><header><b>SPORT RENTAL</b><nav><button className="link" onClick={() => setTab('catalog')}>Каталог</button><button className="link" onClick={() => setTab('rentals')}>{staff ? 'Операции' : 'Мои аренды'}</button>{staff && <button className="link" onClick={() => setTab('reports')}>Отчёты</button>}{user.role === 'admin' && <button className="link" onClick={() => setTab('admin')}>Заявки</button>}</nav><span>{user.full_name} · {user.role === 'admin' ? 'Администратор' : staff ? 'Сотрудник' : 'Клиент'}</span><button className="secondary" onClick={() => { localStorage.clear(); setUser(null); }}>Выйти</button></header><main>
+  return <><header><b>SPORT RENTAL</b><nav><button className="link" onClick={() => setTab('catalog')}>Каталог</button><button className="link" onClick={() => setTab('rentals')}>{staff ? 'Операции' : 'Мои аренды'}</button>{staff && <button className="link" onClick={() => setTab('reports')}>Отчёты</button>}{user.role === 'admin' && <button className="link" onClick={() => setTab('admin')}>Заявки</button>}</nav><span>{user.full_name} · {user.role === 'admin' ? 'Администратор' : staff ? 'Сотрудник' : 'Клиент'}</span><button className="secondary" onClick={onLogout}>Выйти</button></header><main>
     {error && <p className="alert error">{error}</p>}{notice && <p className="alert success">{notice}</p>}
     {tab === 'catalog' && <><div className="title"><div><p className="eyebrow">КАТАЛОГ</p><h1>Выберите инвентарь</h1></div><a href="/api/docs" target="_blank">Swagger API</a></div><section className="grid">{types.map(x => <article className="card" key={x.id}><span className="tag">{categories.find(c => c.id === x.category_id)?.name}</span><h2>{x.name}</h2><p>{x.description}</p><div className="prices"><span><b>{x.hourly_rate} ₽</b> / час</span><span><b>{x.daily_rate} ₽</b> / сутки</span></div><small>Залог: {x.deposit} ₽</small></article>)}</section>
       {user.role === 'client' && <section className="card booking"><p className="eyebrow">НОВАЯ АРЕНДА</p><h2>Рассчитать стоимость</h2><div className="form-grid"><label>Начало<input type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></label><label>{mode === 'daily' ? 'Длительность, суток' : 'Длительность, часов'}<input type="number" min="1" required value={duration} onChange={e => setDuration(e.target.value)} /></label><label>Тариф<select value={mode} onChange={e => setMode(e.target.value)}><option value="hourly">Почасовой</option><option value="daily">Суточный</option></select></label><label>Инвентарь<select value={typeId} disabled={!!kitId} onChange={e => setTypeId(e.target.value)}>{types.map(x => <option value={x.id} key={x.id}>{x.name}</option>)}</select></label><label>Комплект<select value={kitId} onChange={e => setKitId(e.target.value)}><option value="">Без комплекта</option>{kits.map(x => <option value={x.id} key={x.id}>{x.name} (−{x.discount_percent}%)</option>)}</select></label><label>Промокод<select value={promoId} onChange={e => setPromoId(e.target.value)}><option value="">Без промокода</option>{promos.map(x => <option value={x.id} key={x.id}>{x.code} — {x.description}</option>)}</select></label></div><div className="kit-grid">{kits.map(kit => <button type="button" className={`kit-card ${kitId === String(kit.id) ? 'selected' : ''}`} key={kit.id} onClick={() => setKitId(kitId === String(kit.id) ? '' : String(kit.id))}><b>{kit.name}</b><span>Скидка {kit.discount_percent}%</span><small>{kit.items.map(item => item.name).join(' · ')}</small></button>)}</div>{kitId && <button type="button" className="link-reset" onClick={() => setKitId('')}>Сбросить комплект</button>}<div className="actions"><button className="secondary" disabled={!validDuration} onClick={() => void check()}>Проверить наличие</button><button disabled={!validDuration} onClick={() => void create()}>Создать черновик</button>{available !== null && <b>Доступно: {available}</b>}</div></section>}
