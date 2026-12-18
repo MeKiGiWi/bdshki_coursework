@@ -42,9 +42,10 @@ test('client creates and confirms rental, employee issues and returns it', async
   await expect(page.locator('.success')).toContainText('Черновик');
   await page.getByRole('button', { name: 'Мои аренды' }).click();
   await page.getByRole('button', { name: 'Открыть' }).first().click();
+  await expect(page.locator('.detail')).toContainText('Всего оплачено: 0 ₽');
   await page.getByRole('button', { name: 'Оплатить и подтвердить' }).click();
   await expect(page.locator('.detail .status')).toHaveText('Подтверждена');
-  await expect(page.locator('.detail')).toContainText('Всего оплачено:');
+  await expect(page.locator('.detail')).not.toContainText('Всего оплачено: 0 ₽');
   await expect(page.locator('.detail')).toContainText('Долг: 0 ₽');
   await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page.getByLabel('Email')).toHaveValue('');
