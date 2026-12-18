@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='utf-8'?>
+<diagram version="1" name="Прокат спортивного инвентаря">
+    <entities>
+        <data-source id="postgres-jdbc-rental-coursework">
+            <entity id="0" name="users" x="850" y="1080">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="1" name="categories" x="850" y="25">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="2" name="equipment_types" x="850" y="250">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="3" name="equipment_items" x="1270" y="275">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="4" name="tariff_rules" x="480" y="350">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="5" name="kits" x="45" y="395">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="6" name="kit_items" x="450" y="60">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="7" name="promo_codes" x="30" y="890">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="8" name="rentals" x="435" y="1070">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="9" name="rental_positions" x="450" y="730">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="10" name="required_equipment" x="850" y="690">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="11" name="financial_entries" x="30" y="1330">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="12" name="equipment_assignments" x="1270" y="680">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="13" name="inspections" x="1270" y="1070">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="14" name="maintenance" x="1680" y="255">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="15" name="rental_extensions" x="850" y="1410">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+            <entity id="16" name="equipment_replacements" x="1680" y="690">
+                <path name="public" />
+                <path name="rental" />
+            </entity>
+        </data-source>
+    </entities>
+    <relations>
+        <relation name="equipment_assignments_equipment_item_id_fkey" type="fk" pk-ref="3" fk-ref="12" />
+        <relation name="equipment_assignments_required_equipment_id_fkey" type="fk" pk-ref="10" fk-ref="12" />
+        <relation name="equipment_items_equipment_type_id_fkey" type="fk" pk-ref="2" fk-ref="3" />
+        <relation name="equipment_replacements_new_assignment_id_fkey" type="fk" pk-ref="12" fk-ref="16" />
+        <relation name="equipment_replacements_old_assignment_id_fkey" type="fk" pk-ref="12" fk-ref="16" />
+        <relation name="equipment_types_category_id_fkey" type="fk" pk-ref="1" fk-ref="2" />
+        <relation name="financial_entries_rental_id_fkey" type="fk" pk-ref="8" fk-ref="11" />
+        <relation name="inspections_assignment_id_fkey" type="fk" pk-ref="12" fk-ref="13" />
+        <relation name="inspections_inspected_by_fkey" type="fk" pk-ref="0" fk-ref="13" />
+        <relation name="kit_items_equipment_type_id_fkey" type="fk" pk-ref="2" fk-ref="6" />
+        <relation name="kit_items_kit_id_fkey" type="fk" pk-ref="5" fk-ref="6" />
+        <relation name="maintenance_equipment_item_id_fkey" type="fk" pk-ref="3" fk-ref="14" />
+        <relation name="rental_extensions_rental_id_fkey" type="fk" pk-ref="8" fk-ref="15" />
+        <relation name="rental_positions_equipment_type_id_fkey" type="fk" pk-ref="2" fk-ref="9" />
+        <relation name="rental_positions_kit_id_fkey" type="fk" pk-ref="5" fk-ref="9" />
+        <relation name="rental_positions_rental_id_fkey" type="fk" pk-ref="8" fk-ref="9" />
+        <relation name="rentals_client_id_fkey" type="fk" pk-ref="0" fk-ref="8" />
+        <relation name="rentals_promo_code_id_fkey" type="fk" pk-ref="7" fk-ref="8" />
+        <relation name="required_equipment_equipment_type_id_fkey" type="fk" pk-ref="2" fk-ref="10" />
+        <relation name="required_equipment_rental_position_id_fkey" type="fk" pk-ref="9" fk-ref="10" />
+        <relation name="required_equipment_tariff_rule_id_fkey" type="fk" pk-ref="4" fk-ref="10" />
+        <relation name="tariff_rules_equipment_type_id_fkey" type="fk" pk-ref="2" fk-ref="4" />
+    </relations>
+</diagram>
