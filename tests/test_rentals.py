@@ -9,14 +9,14 @@ def login(client, email="client@demo.ru", password=None):
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def draft(hours=3, promo_code_id=None):
-    start = datetime.now(timezone.utc) + timedelta(days=2)
+def draft(hours=3, promo_code_id=None, *, start=None):
+    start = start or datetime.now(timezone.utc) + timedelta(days=2)
     return {"start_at": start.isoformat(), "end_at": (start + timedelta(hours=hours)).isoformat(), "pricing_mode": "hourly", "positions": [{"equipment_type_id": 1, "quantity": 1}], "promo_code_id": promo_code_id}
 
 
 def test_complete_rental_flow(client):
     client_auth = login(client)
-    created = client.post("/api/rentals", json=draft(), headers=client_auth)
+    created = client.post("/api/rentals", json=draft(start=datetime.now(timezone.utc)), headers=client_auth)
     assert created.status_code == 201
     assert created.json()["total_amount"] == 1050.00
     rental_id = created.json()["id"]
@@ -68,7 +68,7 @@ def test_demo_dataset_and_reports(client):
 
 def test_admin_can_list_and_issue_client_rental(client):
     customer = login(client)
-    rental_id = client.post("/api/rentals", json=draft(), headers=customer).json()["id"]
+    rental_id = client.post("/api/rentals", json=draft(start=datetime.now(timezone.utc)), headers=customer).json()["id"]
     url = f"/api/rentals/{rental_id}"
     assert client.post(f"{url}/confirm", headers=customer).status_code == 200
     admin = login(client, "admin@demo.ru", os.environ["DEMO_ADMIN_PASSWORD"])
@@ -82,7 +82,7 @@ def test_admin_can_list_and_issue_client_rental(client):
 def test_replacement_requires_assignment_from_requested_rental(client, employee_token):
     customer = login(client)
     staff = {"Authorization": f"Bearer {employee_token}"}
-    rental_id = client.post("/api/rentals", json=draft(), headers=customer).json()["id"]
+    rental_id = client.post("/api/rentals", json=draft(start=datetime.now(timezone.utc)), headers=customer).json()["id"]
     url = f"/api/rentals/{rental_id}"
     assert client.post(f"{url}/confirm", headers=customer).status_code == 200
     issued = client.post(f"{url}/issue", headers=staff).json()
@@ -114,3 +114,31 @@ def test_confirmation_rechecks_promo_validity(client):
     detail = client.get(url, headers=auth).json()
     assert detail["status"] == "created"
     assert detail["financial_entries"] == []
+
+
+def test_pickup_and_expiration_share_the_same_window(client, employee_token):
+    from sqlalchemy import text
+    from app.db import SessionLocal
+
+    auth = login(client)
+    staff = {"Authorization": f"Bearer {employee_token}"}
+    rental_id = client.post("/api/rentals", json=draft(), headers=auth).json()["id"]
+    url = f"/api/rentals/{rental_id}"
+    assert client.post(f"{url}/confirm", headers=auth).status_code == 200
+    for ended in (False, True):
+        if ended:
+            with SessionLocal.begin() as db:
+                db.execute(text("""
+                    UPDATE rentals SET start_at = now() - interval '1 hour', end_at = now()
+                    WHERE id = :id
+                """), {"id": rental_id})
+        result = client.post(f"{url}/issue", headers=staff)
+        assert result.status_code == 409
+        assert result.json()["detail"]["error"]["reason"] == "OUTSIDE_ISSUE_WINDOW"
+        with SessionLocal.begin() as db:
+            db.execute(text("SELECT expire_rentals()"))
+        detail = client.get(url, headers=auth).json()
+        assert detail["assignments"] == []
+        assert detail["status"] == ("expired" if ended else "confirmed")
+    assert detail["deposit_balance"] == 0
+    assert detail["rental_balance"] == 0
