@@ -93,3 +93,24 @@ def test_replacement_requires_assignment_from_requested_rental(client, employee_
     })
     assert response.status_code == 404
     assert client.get(url, headers=staff).json()["assignments"] == issued["assignments"]
+
+
+def test_confirmation_rechecks_promo_validity(client):
+    from sqlalchemy import text
+    from app.db import SessionLocal
+
+    registered = client.post("/api/auth/register", json={
+        "email": "expired@example.com", "password": "secret123", "full_name": "Новый клиент",
+    })
+    auth = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    promo_id = client.get("/api/promo-codes", headers=auth).json()[0]["id"]
+    rental_id = client.post("/api/rentals", headers=auth, json=draft(promo_code_id=promo_id)).json()["id"]
+    url = f"/api/rentals/{rental_id}"
+    with SessionLocal.begin() as db:
+        db.execute(text("UPDATE promo_codes SET valid_until = now() WHERE id = :id"), {"id": promo_id})
+    result = client.post(f"{url}/confirm", headers=auth)
+    assert result.status_code == 409
+    assert result.json()["detail"]["error"]["reason"] == "PROMO_NOT_AVAILABLE"
+    detail = client.get(url, headers=auth).json()
+    assert detail["status"] == "created"
+    assert detail["financial_entries"] == []
