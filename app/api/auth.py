@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.auth import create_access_token
+from app.core.auth import create_access_token, require_approval
 from app.core.errors import ApiError
 from app.core.security import hash_password, verify_password
 from app.db import get_db
@@ -35,8 +35,5 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == str(data.email).lower()))
     if user is None or not verify_password(data.password, user.password_hash):
         raise ApiError(401, "BAD_REQUEST", "INVALID_CREDENTIALS", "Неверный email или пароль")
-    if user.approval_status == "pending":
-        raise ApiError(403, "FORBIDDEN", "APPROVAL_PENDING", "Заявка ожидает подтверждения администратором")
-    if user.approval_status == "rejected":
-        raise ApiError(403, "FORBIDDEN", "APPROVAL_REJECTED", "Заявка сотрудника отклонена")
+    require_approval(user)
     return auth_response(user)

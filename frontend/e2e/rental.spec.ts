@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+test.use({ timezoneId: 'Europe/Moscow' });
+
 test('daily mode uses days and admin approves employee', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Вход', exact: true }).click();
@@ -34,28 +36,53 @@ test('daily mode uses days and admin approves employee', async ({ page }) => {
 
 test('client creates and confirms rental, employee issues and returns it', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Войти' }).click();
   await page.getByLabel('Email').fill('client@demo.ru');
   await page.getByLabel('Пароль').fill(process.env.DEMO_CLIENT_PASSWORD!);
   await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
   await expect(page.getByRole('heading', { name: 'Выберите инвентарь' })).toBeVisible();
+  const start = await page.evaluate(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  });
+  await page.getByLabel('Начало').fill(start);
   await page.getByRole('button', { name: 'Создать черновик' }).click();
   await expect(page.locator('.success')).toContainText('Черновик');
   await page.getByRole('button', { name: 'Мои аренды' }).click();
   await page.getByRole('button', { name: 'Открыть' }).first().click();
+  await expect(page.locator('.detail')).toContainText('Всего оплачено: 0 ₽');
   await page.getByRole('button', { name: 'Оплатить и подтвердить' }).click();
   await expect(page.locator('.detail .status')).toHaveText('Подтверждена');
-  await expect(page.locator('.detail')).toContainText('Всего оплачено:');
+  await expect(page.locator('.detail')).not.toContainText('Всего оплачено: 0 ₽');
   await expect(page.locator('.detail')).toContainText('Долг: 0 ₽');
   await page.getByRole('button', { name: 'Выйти' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('');
+  await expect(page.getByLabel('Пароль')).toHaveValue('');
   await page.getByLabel('Email').fill('employee@demo.ru');
   await page.getByLabel('Пароль').fill(process.env.DEMO_EMPLOYEE_PASSWORD!);
   await page.getByRole('button', { name: 'Войти' }).click();
   await page.getByRole('button', { name: 'Операции' }).click();
+  await expect(page.locator('.detail')).toHaveCount(0);
   await page.getByRole('button', { name: 'Открыть' }).first().click();
   await page.getByRole('button', { name: 'Выдать инвентарь' }).click();
   await expect(page.locator('.detail .status')).toHaveText('Активна');
+  const customer = await page.context().newPage();
+  await customer.goto('/');
+  await customer.getByLabel('Email').fill('client@demo.ru');
+  await customer.getByLabel('Пароль').fill(process.env.DEMO_CLIENT_PASSWORD!);
+  await customer.getByRole('button', { name: 'Войти' }).click();
+  await customer.getByRole('button', { name: 'Мои аренды' }).click();
+  const detail = customer.waitForResponse(response => /\/rentals\/\d+$/.test(response.url()));
+  await customer.getByRole('button', { name: 'Открыть' }).first().click();
+  const oldEnd = new Date((await (await detail).json()).end_at);
+  customer.once('dialog', dialog => dialog.accept());
+  const extension = customer.waitForResponse(response => response.url().endsWith('/extend'));
+  await customer.getByRole('button', { name: 'Продлить на час' }).click();
+  const newEnd = new Date((await (await extension).json()).end_at);
+  expect(newEnd.getTime() - oldEnd.getTime()).toBe(3600000);
+  await customer.close();
   page.on('dialog', dialog => dialog.accept());
+  const returning = page.waitForResponse(response => response.url().endsWith('/return'));
   await page.getByRole('button', { name: 'Принять возврат' }).click();
+  expect((await returning).status()).toBe(200);
   await expect(page.locator('.detail .status')).toHaveText('Завершена');
 });

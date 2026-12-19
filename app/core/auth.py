@@ -12,6 +12,16 @@ from app.models import User
 bearer = HTTPBearer(auto_error=False)
 
 
+STAFF_ROLES = ("employee", "admin")
+
+
+def require_approval(user: User) -> None:
+    if user.approval_status == "pending":
+        raise ApiError(403, "FORBIDDEN", "APPROVAL_PENDING", "Заявка ожидает подтверждения администратором")
+    if user.approval_status != "approved":
+        raise ApiError(403, "FORBIDDEN", "APPROVAL_REJECTED", "Заявка сотрудника отклонена")
+
+
 def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)) -> User:
     if credentials is None:
         raise ApiError(401, "BAD_REQUEST", "AUTH_REQUIRED", "Требуется вход в систему")
@@ -22,11 +32,12 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         user = None
     if user is None:
         raise ApiError(401, "BAD_REQUEST", "INVALID_TOKEN", "Сессия недействительна")
+    require_approval(user)
     return user
 
 
 def employee(user: User = Depends(current_user)) -> User:
-    if user.role not in ("employee", "admin"):
+    if user.role not in STAFF_ROLES:
         raise ApiError(403, "FORBIDDEN", "EMPLOYEE_REQUIRED", "Требуются права сотрудника")
     return user
 
@@ -37,4 +48,4 @@ def administrator(user: User = Depends(current_user)) -> User:
     return user
 
 
-__all__ = ["create_access_token", "current_user", "employee", "administrator"]
+__all__ = ["STAFF_ROLES", "require_approval", "create_access_token", "current_user", "employee", "administrator"]

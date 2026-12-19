@@ -29,3 +29,14 @@ def test_catalog_has_twelve_types_and_four_creative_kits(client):
     auth = client.post("/api/auth/login", json={"email": "client@demo.ru", "password": os.environ["DEMO_CLIENT_PASSWORD"]})
     kits = client.get("/api/kits", headers={"Authorization": f"Bearer {auth.json()['access_token']}"})
     assert {kit["name"] for kit in kits.json()} == {"Первый снег", "Горный трекинг", "Велодень", "Сноуборд PRO"}
+
+
+def test_rejected_employee_loses_existing_access(client, employee_token):
+    admin = client.post("/api/auth/login", json={"email": "admin@demo.ru", "password": os.environ["DEMO_ADMIN_PASSWORD"]})
+    headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+    path = "/api/admin/employee-applications"
+    employees = client.get(path, headers=headers).json()
+    employee_id = next(row["id"] for row in employees if row["email"] == "employee@demo.ru")
+    assert client.post(f"{path}/{employee_id}", headers=headers, json={"status": "rejected"}).status_code == 200
+    response = client.get("/api/rentals", headers={"Authorization": f"Bearer {employee_token}"})
+    assert response.status_code == 403

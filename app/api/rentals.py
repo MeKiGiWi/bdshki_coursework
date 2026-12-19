@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.api.schemas import validate_availability_interval
-from app.core.auth import current_user, employee
+from app.core.auth import STAFF_ROLES, current_user, employee
 from app.core.errors import ApiError
 from app.db import get_db
 from app.models import User
@@ -81,7 +81,7 @@ def business_call(db: Session, name: str, parameters: dict):
 
 
 def rental_detail(db: Session, rental_id: int, user: User):
-    ownership = "" if user.role == "employee" else "AND r.client_id = :client_id"
+    ownership = "" if user.role in STAFF_ROLES else "AND r.client_id = :client_id"
     rental = db.execute(text(f"""
         SELECT r.*,u.full_name AS client_name,u.email AS client_email,
         (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',rp.id,'equipment_type_id',rp.equipment_type_id,'kit_id',rp.kit_id,'kit_name',rp.kit_name_snapshot,'quantity',rp.quantity)),'[]') FROM rental_positions rp WHERE rp.rental_id=r.id) AS positions,
@@ -140,7 +140,7 @@ def rentals(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    ownership = "" if user.role == "employee" else "AND client_id=:client_id"
+    ownership = "" if user.role in STAFF_ROLES else "AND client_id=:client_id"
     condition = "AND status=:status" if status else ""
     order = f"{sort} {direction}"
     if sort != "id":
@@ -184,6 +184,15 @@ def extend(rental_id: int, data: ExtensionRequest, user: User = Depends(current_
 
 @router.post("/rentals/{rental_id}/replace-equipment")
 def replace(rental_id: int, data: ReplacementRequest, user: User = Depends(employee), db: Session = Depends(get_db)):
+    assignment = db.scalar(text("""
+        SELECT ea.id FROM equipment_assignments ea
+        JOIN required_equipment re ON re.id = ea.required_equipment_id
+        JOIN rental_positions rp ON rp.id = re.rental_position_id
+        WHERE ea.id = :assignment_id AND rp.rental_id = :rental_id
+        FOR UPDATE OF ea
+    """), {"assignment_id": data.assignment_id, "rental_id": rental_id})
+    if assignment is None:
+        raise ApiError(404, "NOT_FOUND", "ASSIGNMENT_NOT_FOUND", "Назначение не найдено в этой аренде")
     business_call(db, "replace_equipment", {"p_assignment_id": data.assignment_id, "p_new_item_id": data.new_equipment_item_id, "p_employee_id": user.id, "p_outcome": data.outcome, "p_comment": data.comment, "p_damage": data.damage_amount, "p_reason": data.reason})
     return rental_detail(db, rental_id, user)
 

@@ -100,6 +100,8 @@ def equipment_items(equipment_type_id: int | None = None, db: Session = Depends(
 def create_equipment_item(data: EquipmentItemRequest, db: Session = Depends(get_db), _: object = Depends(employee)):
     if not db.get(EquipmentType, data.equipment_type_id):
         raise ApiError(422, "VALIDATION_ERROR", "EQUIPMENT_TYPE_NOT_FOUND", "Тип инвентаря не существует")
+    if data.status != "available":
+        raise ApiError(422, "VALIDATION_ERROR", "INVALID_INITIAL_STATUS", "Новая единица должна быть доступна")
     item = EquipmentItem(**data.model_dump())
     db.add(item)
     db.commit()
@@ -109,7 +111,11 @@ def create_equipment_item(data: EquipmentItemRequest, db: Session = Depends(get_
 
 @router.put("/equipment-items/{item_id}", response_model=EquipmentItemResponse)
 def update_equipment_item(item_id: int, data: EquipmentItemRequest, db: Session = Depends(get_db), _: object = Depends(employee)):
-    item = db.get(EquipmentItem, item_id) or not_found("Единица инвентаря")
+    item = db.get(EquipmentItem, item_id, with_for_update=True) or not_found("Единица инвентаря")
+    if data.status != item.status:
+        raise ApiError(409, "CONFLICT", "STATUS_CHANGE_FORBIDDEN", "Используйте операцию смены статуса инвентаря")
+    if data.equipment_type_id != item.equipment_type_id and item.status != "available":
+        raise ApiError(409, "CONFLICT", "ITEM_NOT_AVAILABLE", "Тип можно менять только у доступной единицы")
     for key, value in data.model_dump().items():
         setattr(item, key, value)
     db.commit()
