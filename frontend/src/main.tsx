@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import './style.css';
-import { api, type Category, type EquipmentType, type User } from './api';
+import { api, setAccessToken, type Category, type EquipmentType, type User } from './api';
 
 type Rental = { id: number; client_id: number; client_name?: string; status: string; start_at: string; end_at: string; pricing_mode: string; total_amount: string; deposit_amount: string; rental_balance?: string; deposit_balance?: string; positions?: Position[]; assignments?: Assignment[]; financial_entries?: Ledger[] };
 type Position = { id: number; equipment_type_id: number | null; kit_id: number | null; kit_name: string | null; quantity: number };
@@ -107,7 +107,7 @@ function Applications() {
 function App() {
   const [session, setSession] = useState(0);
   const logout = () => {
-    localStorage.removeItem('token');
+    setAccessToken(null);
     setSession(previous => previous + 1);
   };
   return <RentalSession key={session} onLogout={logout} />;
@@ -152,7 +152,7 @@ function RentalSession({ onLogout }: { onLogout: () => void }) {
   const login = (event: React.FormEvent) => {
     event.preventDefault(); void run(async () => {
       const result = await api<{ access_token?: string; user: User; message?: string }>(registering ? '/api/auth/register' : '/api/auth/login', { method: 'POST', body: JSON.stringify(registering ? { email, password, full_name: fullName, requested_role: requestedRole } : { email, password }) });
-      if (result.access_token) { localStorage.setItem('token', result.access_token); setUser(result.user); }
+      if (result.access_token) { setAccessToken(result.access_token); setUser(result.user); }
       else setError(result.message ?? 'Заявка отправлена');
     });
   };

@@ -65,7 +65,7 @@ test('client creates and confirms rental, employee issues and returns it', async
   await page.getByRole('button', { name: 'Открыть' }).first().click();
   await page.getByRole('button', { name: 'Выдать инвентарь' }).click();
   await expect(page.locator('.detail .status')).toHaveText('Активна');
-  const customer = await page.context().browser()!.newPage({ baseURL: page.url(), timezoneId: 'Europe/Moscow' });
+  const customer = await page.context().newPage();
   await customer.goto('/');
   await customer.getByLabel('Email').fill('client@demo.ru');
   await customer.getByLabel('Пароль').fill(process.env.DEMO_CLIENT_PASSWORD!);
@@ -81,6 +81,8 @@ test('client creates and confirms rental, employee issues and returns it', async
   expect(newEnd.getTime() - oldEnd.getTime()).toBe(3600000);
   await customer.close();
   page.on('dialog', dialog => dialog.accept());
+  const returning = page.waitForResponse(response => response.url().endsWith('/return'));
   await page.getByRole('button', { name: 'Принять возврат' }).click();
+  expect((await returning).status()).toBe(200);
   await expect(page.locator('.detail .status')).toHaveText('Завершена');
 });
